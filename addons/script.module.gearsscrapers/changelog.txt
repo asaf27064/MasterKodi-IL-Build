@@ -1,5 +1,16 @@
+[COLOR yellow]v1.7.0[/COLOR]
+
+
+ Internal Maintenance & Scraper Improvements
+
+• Internal settings updates and refinements.
+• Scraper updates and improvements.
+• General maintenance and code optimisation.
+• Minor performance and stability enhancements.
+
 [COLOR yellow]v1.6.9[/COLOR]
 
+• A maintenance-focused update to keep Gears Scrapers running smoothly and reliably. 🔧
  NEW SOURCES & CATALOGUE INTEGRATION
 
 • Two new sources have been added to expand scraper coverage and provide additional opportunities for finding cached content.

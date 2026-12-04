@@ -1,6 +1,7 @@
 """
 	gearsscrapers Project
-	HazMat Cloud: the HazMat catalogue of releases, matched to the film or show by its IMDb id. One quick request per title.
+	HazMat Cloud: the HazMat catalogue of releases, matched to the film or show by its IMDb id. One quick request per title, to the
+	catalogue's PC (DIRECT, no daily limits) or, when that cannot be reached, its Cloudflare address.
 """
 
 from json import loads as jsloads
@@ -9,7 +10,9 @@ from urllib.parse import urlencode
 from gearsscrapers.modules import client
 from gearsscrapers.modules import source_utils
 
+DIRECT = 'https://hazmat-cloud.tail99f364.ts.net'
 BASE = 'https://hazmat-catalog.hazmat-tv-aad5.workers.dev'
+_direct_down = [0.0]
 
 
 def _device():
@@ -63,8 +66,13 @@ class source:
 		self.min_seeders = 0
 
 	def _rows(self, params):
-		url = '%s/links?%s' % (BASE, urlencode(params))
-		results = client.request(url, headers=_headers(), timeout=self.timeout)
+		import time
+		results = None
+		if time.time() - _direct_down[0] > 300:			# the PC first; one that did not answer is skipped for 5 minutes
+			results = client.request('%s/links?%s' % (DIRECT, urlencode(params)), headers=_headers(), timeout=self.timeout)
+			if not results: _direct_down[0] = time.time()
+		if not results:
+			results = client.request('%s/links?%s' % (BASE, urlencode(params)), headers=_headers(), timeout=self.timeout)
 		return (jsloads(results) or {}).get('rows') or [] if results else []
 
 	def sources(self, data, hostDict):
