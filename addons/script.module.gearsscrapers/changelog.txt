@@ -1,3 +1,21 @@
+[COLOR yellow]v1.6.9[/COLOR]
+
+ NEW SOURCES & CATALOGUE INTEGRATION
+
+• Two new sources have been added to expand scraper coverage and provide additional opportunities for finding cached content.
+
+• HazMat Cloud – Added a new catalogue source featuring IMDb ID-based searching, allowing titles to be matched directly through their IMDb identifiers for more targeted content discovery.
+
+• Cache Money – Added a new source powered by cache-money.org⁠, expanding the available scraping options and providing another route for locating cached releases.
+
+ DEFAULT SETTINGS
+
+Both new sources are:
+
+• Enabled by default in the Recommended preset.
+• Ready to use without requiring manual configuration.
+• Integrated into the existing Gears Scrapers source selection system.
+
 [COLORcyan] VERSION 1.6.8[/COLOR]
 
 
