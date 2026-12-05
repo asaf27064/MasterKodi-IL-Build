@@ -1,31 +1,20 @@
-[COLOR yellow]v1.7.0[/COLOR]
+[COLOR cyan]v1.7.1[/COLOR]
 
+AIOSTREAMS – MAJOR SCRAPER UPDATE
 
- Internal Maintenance & Scraper Improvements
+AIOStreams has received a significant performance and coverage upgrade.
 
-• Internal settings updates and refinements.
-• Scraper updates and improvements.
-• General maintenance and code optimisation.
-• Minor performance and stability enhancements.
+What’s New:
+• Expanded Results: Significantly increased results through additional integrations with Meteor, MediaFusion, Zilean and Bitmagnet.
+• Anime Support: Added SeaDex and nekoBT searches for improved anime coverage.
+• Mirror Cleanup: Removed dead and non-responsive mirrors.
+• Smarter Mirror Prioritisation: The mirror that successfully responded last is now prioritised on the next search.
+• Faster Searches: Reduced timeout settings for quicker scraper responses and less waiting.
 
-[COLOR yellow]v1.6.9[/COLOR]
+Overall: More sources, better results, smarter mirror selection and faster searches for an improved scraping experience.
 
-• A maintenance-focused update to keep Gears Scrapers running smoothly and reliably. 🔧
- NEW SOURCES & CATALOGUE INTEGRATION
-
-• Two new sources have been added to expand scraper coverage and provide additional opportunities for finding cached content.
-
-• HazMat Cloud – Added a new catalogue source featuring IMDb ID-based searching, allowing titles to be matched directly through their IMDb identifiers for more targeted content discovery.
-
-• Cache Money – Added a new source powered by cache-money.org⁠, expanding the available scraping options and providing another route for locating cached releases.
-
- DEFAULT SETTINGS
-
-Both new sources are:
-
-• Enabled by default in the Recommended preset.
-• Ready to use without requiring manual configuration.
-• Integrated into the existing Gears Scrapers source selection system.
+[COLOR cyan]v1.6.9[/COLOR]
+- New sources: HazMat Cloud (our catalogue, found by IMDb id) and Cache Money (cache-money.org). Both on by default in Recommended Providers.
 
 [COLORcyan] VERSION 1.6.8[/COLOR]
 
