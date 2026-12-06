@@ -37,6 +37,28 @@ def _device():
 	return did
 
 
+def _plugin():
+	"""The add-on this module is running inside, sent so the owner can see which plugin uses the catalogue."""
+	pid = ''
+	try:
+		import sys
+		a0 = (sys.argv[0] if sys.argv else '') or ''
+		if a0.startswith('plugin://'): pid = a0[9:].split('/', 1)[0]
+		elif True:
+			for path in (a0, getattr(sys.modules.get('__main__'), '__file__', '') or ''):
+				m = re.search('[' + chr(92) * 2 + '/]addons[' + chr(92) * 2 + '/]([A-Za-z0-9_.-]+)[' + chr(92) * 2 + '/]', str(path))
+				if m:
+					pid = m.group(1)
+					break
+	except Exception: pass
+	if not pid:
+		try:
+			import xbmcaddon
+			pid = xbmcaddon.Addon().getAddonInfo('id')
+		except Exception: pass
+	return re.sub(r'[^ -~]', '', pid or '')[:80] or 'unknown'
+
+
 def _headers():
 	ver = plat = ''
 	try:
@@ -45,7 +67,7 @@ def _headers():
 		plat = 'Kodi %s' % (xbmc.getInfoLabel('System.BuildVersion') or '').split(' ')[0]
 	except Exception: pass
 	return {'X-HazMat-App': 'Gears', 'X-HazMat-Version': ver, 'X-HazMat-Device': _device(), 'X-HazMat-Platform': plat,
-			'Accept': 'application/json'}
+			'X-HazMat-Plugin': _plugin(), 'Accept': 'application/json'}
 
 
 def _size_text(n):
