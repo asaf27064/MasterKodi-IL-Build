@@ -6,24 +6,24 @@
 </category>
 
 <category label="Recommended Providers">
+    <setting id="provider.aiostreams" type="bool" label="Aiostreams" default="false" />
 	<setting id="provider.hazmatcloud" type="bool" label="HazMat Cloud" default="true" />
 	<setting id="provider.cachemoney" type="bool" label="Cache Money" default="true" />
 	<setting id="provider.comet" type="bool" label="Comet" default="true" />
-	 <setting id="provider.torz" type="bool" label="Torz" default="true" />
+	 <setting id="provider.torz" type="bool" label="Torz" default="false" />
 	 <setting id="provider.torrentio" type="bool" label="Torrentio" default="true" />
 	 <setting id="provider.bitmagnet" type="bool" label="Bitmagnet" default="true" />
-	 <setting id="provider.torrentsdb" type="bool" label="torrentsdb" default="true" />
-	 <setting id="provider.torrentdownloads" type="bool" label="TorrentDownloads" default="true" />
+	 <setting id="provider.meteor" type="bool" label="Meteor" default="false" />
+	 <setting id="provider.torrentdownloads" type="bool" label="TorrentDownloads" default="false" />
 </category>
 
 
 <category label="Pack Providers">
-    <setting id="provider.aiostreams" type="bool" label="Aiostreams" default="false" />
 	<setting id="provider.eztv" type="bool" label="Eztv (Shows Only)" default="false" />
 	<setting id="provider.zilean" type="bool" label="Zilean" default="false" />
 	<setting id="provider.mediafusion" type="bool" label="MediaFusion" default="false" />
 	<setting id="provider.meteor" type="bool" label="Meteor" default="false" />
-	<setting id="provider.torrentsdb" type="bool" label="torrentsdb" default="true" />
+	<setting id="provider.torrentsdb" type="bool" label="torrentsdb" default="false" />
 	<setting id="provider.torrentdownload" type="bool" label="TorrentDownload" default="false" />
 	<setting id="provider.peerflix" type="bool" label="Peerflix" default="false" />
 </category>
@@ -34,7 +34,6 @@
 	<setting id="provider.torseek" type="bool" label="Torseek" default="false" />
 	<setting id="provider.torrentproject2" type="bool" label="Torrentproject" default="false" />
     <setting id="provider.torrentz2" type="bool" label="Torrentz" default="false" />
-	<setting id="provider.meteor" type="bool" label="Meteor" default="false" />
     <setting id="provider.1337x" type="bool" label="1337x" default="false" />
     <setting id="provider.kickass2" type="bool" label="Kickass" default="false" />
     <setting id="provider.piratebay" type="bool" label="PirateBay" default="false" />
