@@ -3,7 +3,7 @@
 import xbmc
 from jurialmunkey.ftools import cached_property
 from resources.lib.scriptwindow.items import ScriptWindowItem
-from resources.lib.skinsettings.actions import SettingAction
+from resources.lib.skinsettings.actions import SettingActions
 
 
 PROPERTY_PREFIX = 'SkinVariables.SkinSettings'
@@ -24,6 +24,11 @@ def get_label_text(label):
     if '$' in label:
         return xbmc.getInfoLabel(label)
     return label
+
+
+def get_flag(value):
+    """Format a boolean as a property that skins check with String.IsEmpty."""
+    return 'true' if value else ''
 
 
 def get_label_info(label):
@@ -230,6 +235,8 @@ class SkinSetting(SettingsListItem):
     control_id_start = SETTING_ID_START
     template = 'button'
     optional_tags = (('enabled', 'enable'),)
+    # Whether a group list item can act as the setting while it is the only setting of its group in view.
+    can_act_directly = False
 
     @property
     def group(self):
@@ -277,33 +284,59 @@ class SkinSetting(SettingsListItem):
     def get_overrides(self):
         return super().get_overrides() + self.optional_overrides
 
-    def onrefresh(self, window):
-        """Update the control from the skin state when the window opens and when focus moves."""
-
 
 class ButtonSetting(SkinSetting):
     """Setting whose builtins the skin runs as onclicks."""
 
     template = 'button'
+    can_act_directly = True
 
     @cached_property
     def onclick_actions(self):
         return self.get_onclick_actions()
 
     def get_onclick_actions(self):
-        return [SettingAction(meta) for meta in self.meta.get('onclick', [])]
+        return SettingActions(self.meta.get('onclick', []))
 
     @cached_property
     def onclick_overrides(self):
         return self.get_onclick_overrides()
 
     def get_onclick_overrides(self):
-        return [action.override for action in self.onclick_actions]
+        return self.onclick_actions.overrides
 
     def get_overrides(self):
         return super().get_overrides() + self.onclick_overrides
+
+    @property
+    def label2(self):
+        return str(self.meta.get('label2', ''))
+
+    @property
+    def enabled_condition(self):
+        return str(self.meta.get('enabled', 'true'))
+
+    def run_onclick(self):
+        """Run the onclick builtins in place of the skin, such as for a group list item acting as the setting."""
+        self.onclick_actions.run()
+
+    def get_direct_properties(self, visibility):
+        """Properties of a group list item acting as the setting. Evaluated against the window to reflect its state."""
+        return {
+            'SettingType': self.template,
+            'SettingLabel2': get_label_text(visibility.get_window_condition(self.label2)),
+            'SettingEnabled': get_flag(visibility.is_visible(self.enabled_condition)),
+        }
 
 
 class RadioButtonSetting(ButtonSetting):
     template = 'radiobutton'
     optional_tags = SkinSetting.optional_tags + (('selected', 'selected'),)
+
+    @property
+    def selected_condition(self):
+        return str(self.meta.get('selected', 'false'))
+
+    def get_direct_properties(self, visibility):
+        selected = get_flag(visibility.is_visible(self.selected_condition))
+        return {**super().get_direct_properties(visibility), 'SettingSelected': selected}
