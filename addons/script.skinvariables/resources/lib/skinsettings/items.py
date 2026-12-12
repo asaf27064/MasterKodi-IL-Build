@@ -15,6 +15,8 @@ SEARCH_PROPERTY_PREFIX = f'{PROPERTY_PREFIX}.Search'
 CATEGORY_ID_START = -200
 GROUP_ID_START = -100000
 SETTING_ID_START = -200000
+# Control infolabels such as Control.GetLabel(id) do not find controls with negative ids, so the ids are positive.
+SEARCH_LABEL_ID_START = 400000
 
 
 def get_label_text(label):
@@ -131,7 +133,7 @@ class SkinSettingsCategory(DefinitionItem):
 
 
 class SettingsListItem(DefinitionItem):
-    """Item shown in the settings grouplist while its category is selected or while it matches the search."""
+    """Item shown in the settings grouplist while its visible condition passes. Subclasses add their own conditions."""
 
     def __init__(self, key, meta, rank, parent, search):
         super().__init__(key, meta, rank, parent)
@@ -150,30 +152,20 @@ class SettingsListItem(DefinitionItem):
         return [str(tag) for tag in self.meta.get('tags', [])]
 
     @cached_property
-    def search_property(self):
-        return f'{SEARCH_PROPERTY_PREFIX}.{self.control_id}'
-
-    @cached_property
-    def match_condition(self):
-        return self.get_match_condition()
-
-    def get_match_condition(self):
-        return f'!String.IsEmpty(Window.Property({self.search_property}))'
-
-    @cached_property
-    def shown_condition(self):
-        return self.get_shown_condition()
-
-    def get_shown_condition(self):
-        return self.search.get_shown_condition(self)
-
-    @cached_property
     def available(self):
         """Condition for the item to show while the settings list every group."""
         return self.get_available()
 
+    @cached_property
+    def visible_conditions(self):
+        """Conditions that the definition gives the item itself."""
+        return self.get_visible_conditions()
+
+    def get_visible_conditions(self):
+        return [self.meta['visible']] if 'visible' in self.meta else []
+
     def get_available_conditions(self):
-        return [self.shown_condition] + ([self.meta['visible']] if 'visible' in self.meta else [])
+        return list(self.visible_conditions)
 
     def get_available(self):
         return ' + '.join(f'[{condition}]' for condition in self.get_available_conditions())
@@ -204,7 +196,8 @@ class SettingsLabel(SettingsListItem):
         return self.get_settings_condition()
 
     def get_settings_condition(self):
-        # Labels are available while any of their settings are, whichever group the settings show.
+        # Labels are available while any of their settings are, whichever group the settings show. A setting is only
+        # available while its category and search conditions pass, so labels need no search condition of their own.
         return ' | '.join(f'[{setting.available}]' for setting in self.settings) or 'false'
 
     def get_available_conditions(self):
@@ -255,24 +248,31 @@ class SkinSetting(SettingsListItem):
         # Settings carry the tags of their group so tagging a group tags each of its settings.
         return list(dict.fromkeys(self.group.tags + super().get_tags()))
 
-    @property
-    def tag_texts(self):
-        return [get_label_text(tag) for tag in self.tags]
+    @cached_property
+    def search_label(self):
+        return SearchLabel(self)
 
-    @property
-    def search_text(self):
-        return ' '.join((self.label_text, self.group.label_text, self.description_text, *self.tag_texts)).lower()
+    @cached_property
+    def match_condition(self):
+        """Condition for the setting to match the active search."""
+        return self.get_match_condition()
+
+    def get_match_condition(self):
+        return self.search.get_match_condition(self)
+
+    @cached_property
+    def shown_condition(self):
+        """Condition of the search mode for the setting to show, by its category or by matching the search."""
+        return self.get_shown_condition()
+
+    def get_shown_condition(self):
+        return self.search.get_shown_condition(self)
+
+    def get_available_conditions(self):
+        return [self.shown_condition] + super().get_available_conditions()
 
     def get_visible(self):
         return self.group.get_setting_visible(self)
-
-    @cached_property
-    def focusable_condition(self):
-        return self.get_focusable_condition()
-
-    def get_focusable_condition(self):
-        conditions = [self.visible] + ([self.meta['enabled']] if 'enabled' in self.meta else [])
-        return ' + '.join(f'[{condition}]' for condition in conditions)
 
     @cached_property
     def optional_overrides(self):
@@ -283,6 +283,74 @@ class SkinSetting(SettingsListItem):
 
     def get_overrides(self):
         return super().get_overrides() + self.optional_overrides
+
+
+class SearchLabel:
+    """Hidden label written for a setting that holds the text the search matches against.
+
+    Kodi resolves the labels and compares them with the search terms, so the text follows dynamic labels.
+    """
+
+    control_id_start = SEARCH_LABEL_ID_START
+    # Separates the labels so a search term cannot match across the end of one label and the start of the next.
+    separator = ' | '
+
+    def __init__(self, setting):
+        self.setting = setting
+
+    @property
+    def control_id(self):
+        return self.control_id_start + self.setting.rank
+
+    @cached_property
+    def labels(self):
+        """Labels that the search matches: the setting's label, its group's label, its description and its tags."""
+        return self.get_labels()
+
+    def get_labels(self):
+        labels = (self.setting.label, self.setting.group.label, self.setting.description, *self.setting.tags)
+        return [get_label_info(label) for label in labels if label]
+
+    @cached_property
+    def label(self):
+        return self.get_label()
+
+    def get_label(self):
+        return self.separator.join(self.labels)
+
+
+class DirectState:
+    """State of a flag of a group list item acting as its setting, shown while the condition passes."""
+
+    def __init__(self, name, value, condition):
+        self.name = name
+        self.value = value
+        self.condition = condition
+
+
+class DirectFlag:
+    """Flag property of a group list item acting as its setting, such as whether the setting is enabled.
+
+    Static items cannot set properties from conditions, so the item is written once for each state of the flag. A
+    setting that does not give the condition has the default state only.
+    """
+
+    def __init__(self, name, condition, default):
+        self.name = name
+        self.condition = condition
+        self.default = default
+
+    @cached_property
+    def states(self):
+        return self.get_states()
+
+    def get_states(self):
+        if self.condition is None:
+            return [DirectState(self.name, get_flag(self.default), '')]
+        return [
+            DirectState(self.name, get_flag(True), self.condition),
+            DirectState(self.name, get_flag(False), f'![{self.condition}]'),
+        ]
 
 
 class ButtonSetting(SkinSetting):
@@ -316,27 +384,24 @@ class ButtonSetting(SkinSetting):
     def enabled_condition(self):
         return str(self.meta.get('enabled', 'true'))
 
-    def run_onclick(self):
-        """Run the onclick builtins in place of the skin, such as for a group list item acting as the setting."""
-        self.onclick_actions.run()
+    @cached_property
+    def direct_flags(self):
+        """Flags of a group list item acting as the setting."""
+        return self.get_direct_flags()
 
-    def get_direct_properties(self, visibility):
-        """Properties of a group list item acting as the setting. Evaluated against the window to reflect its state."""
-        return {
-            'SettingType': self.template,
-            'SettingLabel2': get_label_text(visibility.get_window_condition(self.label2)),
-            'SettingEnabled': get_flag(visibility.is_visible(self.enabled_condition)),
-        }
+    def get_direct_flags(self):
+        return [DirectFlag('SettingEnabled', self.meta.get('enabled'), True)]
+
+    def run_direct(self, visibility):
+        """Run the onclick builtins in place of the skin while enabled, such as for a group list item acting as it."""
+        if not visibility.is_visible(self.enabled_condition):
+            return
+        self.onclick_actions.run()
 
 
 class RadioButtonSetting(ButtonSetting):
     template = 'radiobutton'
     optional_tags = SkinSetting.optional_tags + (('selected', 'selected'),)
 
-    @property
-    def selected_condition(self):
-        return str(self.meta.get('selected', 'false'))
-
-    def get_direct_properties(self, visibility):
-        selected = get_flag(visibility.is_visible(self.selected_condition))
-        return {**super().get_direct_properties(visibility), 'SettingSelected': selected}
+    def get_direct_flags(self):
+        return super().get_direct_flags() + [DirectFlag('SettingSelected', self.meta.get('selected'), False)]

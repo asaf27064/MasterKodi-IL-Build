@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
 import re
+from itertools import zip_longest
 import xbmc
 from jurialmunkey.ftools import cached_property
 from resources.lib.skinsettings.items import (
     DefinitionItem,
     SkinSettingsCategory,
-    PROPERTY_PREFIX,
     SEARCH_PROPERTY_PREFIX,
     get_label_text,
 )
@@ -20,12 +20,70 @@ TAGS_BUTTON_ID = 17
 SCOPE_BUTTON_ID = 18
 QUERY_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.Query'
 TAG_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.Tag'
+TAG_ID_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.TagID'
+# Kodi matches the first three words of the query, each against the search label of every setting.
+TERM_PROPERTIES = tuple(f'{SEARCH_PROPERTY_PREFIX}.Term.{number}' for number in range(1, 4))
 SCOPE_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.Local'
 STORED_QUERY_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.StoredQuery'
 STORED_TAG_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.StoredTag'
-TOP_CONTROL_PROPERTY = f'{PROPERTY_PREFIX}.TopControlID'
-BOTTOM_CONTROL_PROPERTY = f'{PROPERTY_PREFIX}.BottomControlID'
+RETURN_CATEGORY_PROPERTY = f'{SEARCH_PROPERTY_PREFIX}.ReturnCategory'
 WINDOW_PROPERTY_REGEX = re.compile(r'\bWindow\.Property\(', re.IGNORECASE)
+
+
+def get_tag_id(tag):
+    """Tag as written, encoded for conditions to compare. Condition parameters cannot hold commas or brackets."""
+    return tag.encode().hex()
+
+
+class SettingMatchCondition:
+    """Condition for a setting to match the active search, evaluated by Kodi against the search properties.
+
+    The setting matches while its tags hold the selected tag and its search label contains each search term.
+    """
+
+    tag_empty_condition = f'String.IsEmpty(Window.Property({TAG_ID_PROPERTY}))'
+
+    def __init__(self, setting, active_condition):
+        self.setting = setting
+        self.active_condition = active_condition
+
+    @cached_property
+    def tag_condition(self):
+        return self.get_tag_condition()
+
+    def get_tag_condition(self):
+        tag_conditions = [
+            f'String.IsEqual(Window.Property({TAG_ID_PROPERTY}),{get_tag_id(tag)})'
+            for tag in self.setting.tags
+        ]
+        return ' | '.join([self.tag_empty_condition] + tag_conditions)
+
+    @cached_property
+    def label_info(self):
+        """Infolabel of the setting's search label, which conditions compare the search terms with."""
+        return self.get_label_info()
+
+    def get_label_info(self):
+        return f'Control.GetLabel({self.setting.search_label.control_id})'
+
+    def get_term_condition(self, name):
+        return f'String.IsEmpty(Window.Property({name})) | String.Contains({self.label_info},Window.Property({name}))'
+
+    @cached_property
+    def term_conditions(self):
+        return self.get_term_conditions()
+
+    def get_term_conditions(self):
+        return [self.get_term_condition(name) for name in TERM_PROPERTIES]
+
+    @cached_property
+    def condition(self):
+        return self.get_condition()
+
+    def get_condition(self):
+        # The active condition comes first so Kodi skips the other checks while no search is active.
+        conditions = [self.active_condition, self.tag_condition, *self.term_conditions]
+        return ' + '.join(f'[{condition}]' for condition in conditions)
 
 
 class SearchBase:
@@ -46,13 +104,14 @@ class SearchBase:
     def get_shown_condition(self, item):
         return item.category.condition
 
+    def get_search_labels(self, settings):
+        """Hidden labels holding the text that the search matches for each of the settings."""
+        return []
+
     def onchangecategory(self, window):
         pass
 
     def onreturncategory(self, window):
-        pass
-
-    def onchangeview(self, window):
         pass
 
     def onchangesearch(self, window):
@@ -64,6 +123,10 @@ class SearchBase:
     def get_tag_settings(self, window, settings):
         """Settings whose tags the tags button lists."""
         return settings
+
+    def get_view_properties(self, window):
+        """Window properties of the search mode that the conditions of the settings read."""
+        return {}
 
     def get_state_properties(self, window):
         """Window properties of the search mode that a saved view restores."""
@@ -81,10 +144,22 @@ class SearchMode(SearchBase):
     """Shared behaviour of the search modes. Subclasses decide where the edit control and the results appear."""
 
     default_label = '$LOCALIZE[137]'
+    inactive_condition = (
+        f'String.IsEmpty(Window.Property({QUERY_PROPERTY})) + String.IsEmpty(Window.Property({TAG_PROPERTY}))'
+    )
+    active_condition = (
+        f'!String.IsEmpty(Window.Property({QUERY_PROPERTY})) | !String.IsEmpty(Window.Property({TAG_PROPERTY}))'
+    )
 
     @property
     def label(self):
         return str(self.meta.get('label', self.default_label))
+
+    def get_match_condition(self, setting):
+        return SettingMatchCondition(setting, self.active_condition).condition
+
+    def get_search_labels(self, settings):
+        return [setting.search_label for setting in settings]
 
     @cached_property
     def tags_buttons(self):
@@ -108,8 +183,10 @@ class SearchEditControl:
     template = 'edit'
 
     def onclick(self, window):
-        # Edit controls send a click each time their text changes.
+        # Edit controls send a click each time their text changes. The window saved the view before the click changed
+        # the search, so the view is saved again with the new search.
         window.set_search(window.get_text(self.control_id))
+        window.save_view(self.control_id)
 
 
 class SearchCategory(SearchEditControl, SearchMode, SkinSettingsCategory):
@@ -137,12 +214,6 @@ class LocalSearch(SearchMode):
     """Edit control at the top of every category that filters the settings of the selected category."""
 
     edit_control_id = SEARCH_EDIT_ID
-    inactive_condition = (
-        f'String.IsEmpty(Window.Property({QUERY_PROPERTY})) + String.IsEmpty(Window.Property({TAG_PROPERTY}))'
-    )
-    active_condition = (
-        f'!String.IsEmpty(Window.Property({QUERY_PROPERTY})) | !String.IsEmpty(Window.Property({TAG_PROPERTY}))'
-    )
 
     def __init__(self, meta):
         self.meta = meta
@@ -167,11 +238,7 @@ class LocalSearch(SearchMode):
 
 
 class GlobalSearch(LocalSearch):
-    """Edit control placed by the skin that searches the settings of all categories.
-
-    The first and last focusable settings in view are set as window properties so the skin can move focus between
-    its edit control and the settings list.
-    """
+    """Edit control placed by the skin that searches the settings of all categories."""
 
     edit_control_id = PLACED_EDIT_ID
 
@@ -190,9 +257,6 @@ class GlobalSearch(LocalSearch):
         # Results replace the settings of the selected category so returning to it shows its settings again.
         self.onchangecategory(window)
 
-    def onchangeview(self, window):
-        window.set_view_bounds()
-
 
 class SearchAllCategory(SkinSettingsCategory):
     """Category listed first by the mixed search that shows the settings of every category."""
@@ -209,6 +273,12 @@ class SearchAllCategory(SkinSettingsCategory):
     def onchangecategory(self, window):
         """Called by the mixed search when the selected category changes, before it clears the search."""
 
+    def onchangesearch(self, window):
+        """Called by the global scope of the mixed search when the search changes. A search selects the category."""
+        if not window.settings_search.is_active:
+            return
+        window.set_category(self.key)
+
     def get_state_properties(self, window):
         """Window properties of the category that a saved view restores."""
         return {}
@@ -219,6 +289,10 @@ class SearchActiveCategory(SearchAllCategory):
 
     Changing category stores an active search and keeps the category shown. Selecting it again restores the stored
     search unless a new search selected it.
+
+    A new search that selects the category remembers the category it left. Clearing the search while the category is
+    still selected returns to the category left, or to the first category when changing category forgot it, which
+    hides the search category again.
     """
 
     stored_properties = (STORED_QUERY_PROPERTY, STORED_TAG_PROPERTY)
@@ -253,14 +327,49 @@ class SearchActiveCategory(SearchAllCategory):
             return
         window.restore_search(query, tag)
 
+    def set_return_category(self, window, key):
+        window.setProperty(RETURN_CATEGORY_PROPERTY, key)
+
+    def store_return_category(self, window):
+        # Later searches typed while the category is selected keep the category that the first search left.
+        if window.category == self.key:
+            return
+        self.set_return_category(window, window.category)
+
+    def get_first_category(self, window):
+        return next(category.key for category in window.definition.categories if category is not self)
+
+    def get_return_category(self, window):
+        # A search category selected from the categories or by a restored search has no category left by the search,
+        # so it returns to the first category.
+        return window.getProperty(RETURN_CATEGORY_PROPERTY) or self.get_first_category(window)
+
+    def select_return_category(self, window):
+        key = self.get_return_category(window)
+        self.set_return_category(window, '')
+        if window.category != self.key:
+            return
+        window.set_category(key)
+
     def onchangecategory(self, window):
         if window.category == self.key:
             self.restore_search(window)
             return
+        self.set_return_category(window, '')
         self.store_search(window)
 
+    def onchangesearch(self, window):
+        if not window.settings_search.is_active:
+            self.select_return_category(window)
+            return
+        self.store_return_category(window)
+        super().onchangesearch(window)
+
     def get_state_properties(self, window):
-        return {name: window.getProperty(name) for name in self.stored_properties}
+        return {
+            RETURN_CATEGORY_PROPERTY: window.getProperty(RETURN_CATEGORY_PROPERTY),
+            **{name: window.getProperty(name) for name in self.stored_properties},
+        }
 
 
 class MixedSearchScope:
@@ -288,9 +397,7 @@ class MixedGlobalScope(MixedSearchScope):
         return settings
 
     def onchangesearch(self, window):
-        if not window.settings_search.is_active:
-            return
-        window.set_category(self.search.search_category.key)
+        self.search.search_category.onchangesearch(window)
 
 
 class MixedLocalScope(MixedSearchScope):
@@ -384,8 +491,11 @@ class MixedSearch(GlobalSearch):
     def get_tag_settings(self, window, settings):
         return self.get_scope(window).get_tag_settings(window, settings)
 
+    def get_view_properties(self, window):
+        return {SCOPE_PROPERTY: window.getProperty(SCOPE_PROPERTY)}
+
     def get_state_properties(self, window):
-        return {SCOPE_PROPERTY: window.getProperty(SCOPE_PROPERTY), **self.search_category.get_state_properties(window)}
+        return {**self.get_view_properties(window), **self.search_category.get_state_properties(window)}
 
 
 class SearchEdit(SearchEditControl, DefinitionItem):
@@ -459,64 +569,29 @@ def get_search(meta):
 
 
 class SettingsSearch:
-    """Matches settings with the selected tag whose label, group label, description or tags contain every term."""
+    """Search properties that Kodi matches the settings with: the terms of the query and the selected tag.
 
-    def __init__(self, query, tag, groups, settings):
+    The terms are the first three words of the query. Kodi matches each against the search label of every setting.
+    """
+
+    def __init__(self, query, tag):
         self.query = query
         self.tag = tag
-        self.groups = groups
-        self.settings = settings
 
     @cached_property
     def terms(self):
-        return self.query.lower().split()
+        return self.query.lower().split()[:len(TERM_PROPERTIES)]
 
     @cached_property
     def is_active(self):
         return bool(self.terms or self.tag)
 
-    def is_tag_match(self, setting):
-        return not self.tag or self.tag in setting.tags
-
-    def is_terms_match(self, setting):
-        search_text = setting.search_text
-        return all(term in search_text for term in self.terms)
-
-    def is_match(self, setting):
-        return self.is_tag_match(setting) and self.is_terms_match(setting)
-
     @cached_property
-    def matched_settings(self):
-        return self.get_matched_settings()
+    def term_properties(self):
+        return self.get_term_properties()
 
-    def get_matched_settings(self):
-        if not self.is_active:
-            return []
-        return [setting for setting in self.settings if self.is_match(setting)]
-
-    @cached_property
-    def matched_groups(self):
-        return self.get_matched_groups()
-
-    def get_matched_groups(self):
-        return [setting.label_item for setting in self.matched_settings]
-
-    @cached_property
-    def matched_items(self):
-        return self.get_matched_items()
-
-    def get_matched_items(self):
-        return set(self.matched_groups + self.matched_settings)
-
-    @cached_property
-    def match_properties(self):
-        return self.get_match_properties()
-
-    def get_match_properties(self):
-        return {
-            item.search_property: 'true' if item in self.matched_items else ''
-            for item in self.groups + self.settings
-        }
+    def get_term_properties(self):
+        return dict(zip_longest(TERM_PROPERTIES, self.terms, fillvalue=''))
 
     @cached_property
     def properties(self):
@@ -526,7 +601,8 @@ class SettingsSearch:
         return {
             QUERY_PROPERTY: ' '.join(self.terms),
             TAG_PROPERTY: get_label_text(self.tag),
-            **self.match_properties,
+            TAG_ID_PROPERTY: get_tag_id(self.tag),
+            **self.term_properties,
         }
 
 
@@ -543,29 +619,6 @@ class SettingsVisibility:
 
     def is_visible(self, condition):
         return xbmc.getCondVisibility(self.get_window_condition(condition))
-
-
-class SettingsViewBounds(SettingsVisibility):
-    """Finds the first and last focusable settings in the current view."""
-
-    @cached_property
-    def focusable_ids(self):
-        return self.get_focusable_ids()
-
-    def get_focusable_ids(self):
-        return [
-            setting.control_id
-            for setting in self.settings
-            if self.is_visible(setting.focusable_condition)
-        ]
-
-    @cached_property
-    def properties(self):
-        return self.get_properties()
-
-    def get_properties(self):
-        bounds = [str(self.focusable_ids[0]), str(self.focusable_ids[-1])] if self.focusable_ids else ['', '']
-        return dict(zip((TOP_CONTROL_PROPERTY, BOTTOM_CONTROL_PROPERTY), bounds))
 
 
 class SettingsTags(SettingsVisibility):
