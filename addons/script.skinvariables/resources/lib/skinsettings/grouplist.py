@@ -4,6 +4,7 @@ from itertools import product
 import xbmc
 from jurialmunkey.ftools import cached_property
 from resources.lib.skinsettings.items import PROPERTY_PREFIX, SkinSettingsGroup, get_label_info
+from resources.lib.skinsettings.staticitems import OffscreenList, StaticItem
 
 
 # Kodi keeps clicks on 2 to 4 from scripts and the template removes 7 to 18, so the group list avoids both.
@@ -35,6 +36,13 @@ class ListedGroup(SkinSettingsGroup):
             GROUP_DESCRIPTION_PROPERTY: self.description_text,
             GROUP_ICON_PROPERTY: self.icon,
         }
+
+    @cached_property
+    def shown_condition(self):
+        return self.get_shown_condition()
+
+    def get_shown_condition(self):
+        return self.search.get_group_shown_condition(self)
 
     @cached_property
     def selected_condition(self):
@@ -90,11 +98,10 @@ class DialogGroup(ListedGroup):
         return [DirectGroupListItem(self, states) for states in product(*flag_states)]
 
 
-class GroupView:
+class GroupView(OffscreenList):
     """Off-screen list written for a group with an item for each of its settings, shown while the setting is in view.
 
-    Kodi counts and labels the settings in view, which the group list items read. A hidden container stops updating its
-    items, so the list is placed outside the window instead.
+    Kodi counts and labels the settings in view, which the group list items read.
     """
 
     control_id_start = GROUP_VIEW_ID_START
@@ -127,40 +134,29 @@ class GroupView:
     def get_label2(self):
         return ''.join(self.get_label_info(position) for position in range(len(self.group.settings)))
 
-    @cached_property
-    def items(self):
-        return self.get_items()
-
     def get_items(self):
         return [GroupViewItem(setting) for setting in self.group.settings]
 
 
-class StaticItem:
-    """Static list item that the template writes. Tags are (tag, text, attrib) in the order they are written."""
-
-    @cached_property
-    def tags(self):
-        return self.get_tags()
-
-    def get_tags(self):
-        raise NotImplementedError
-
-
 class GroupViewItem(StaticItem):
-    """Item of a group view for a setting, shown while the setting is in view whichever group is selected."""
+    """Item of a group view for a setting, shown while the setting is available in its group.
+
+    Omits the category condition so off-screen group views stay filled when browsing categories and Kodi does not
+    blank the group list's secondary labels until its next static-item property refresh.
+    """
 
     def __init__(self, setting):
         self.setting = setting
 
+    def get_visible_conditions(self):
+        return self.setting.search.get_group_setting_conditions(self.setting) + self.setting.visible_conditions
+
     def get_tags(self):
-        return [
-            ('label', get_label_info(self.setting.label), {}),
-            ('visible', self.setting.available, {}),
-        ]
+        return [('label', get_label_info(self.setting.label), {}), *self.visible_tags]
 
 
 class GroupListItem(StaticItem):
-    """Item of the group list for a group, shown while any of its settings are in view.
+    """Item of the group list for a group, shown while the group is shown and any of its settings are in view.
 
     Kodi runs the clicks of static items itself rather than passing them to the script, so the item clicks the hidden
     button of the group list, which does reach the script.
@@ -170,14 +166,7 @@ class GroupListItem(StaticItem):
         self.group = group
 
     def get_visible_conditions(self):
-        return self.group.visible_conditions + [self.group.view.in_view_condition]
-
-    @cached_property
-    def visible(self):
-        return self.get_visible()
-
-    def get_visible(self):
-        return ' + '.join(f'[{condition}]' for condition in self.get_visible_conditions())
+        return [self.group.shown_condition, *self.group.visible_conditions, self.group.view.in_view_condition]
 
     def get_properties(self):
         return {
@@ -194,7 +183,7 @@ class GroupListItem(StaticItem):
             ('icon', self.group.icon, {}),
             *[('property', value, {'name': name}) for name, value in self.get_properties().items()],
             ('onclick', f'SendClick({GROUP_CLICK_ID})', {}),
-            ('visible', self.visible, {}),
+            *self.visible_tags,
         ]
 
 
