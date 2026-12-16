@@ -1,7 +1,7 @@
 {
   "version": 2,
   "addon": "resource.images.arctic.splash",
-  "minimumVersion": "1.1.0",
+  "minimumVersion": "1.2.0",
   "scenes": {
     "fuji": "layers/manifest.json",
     "countryside": "scenes/countryside/manifest.json",
@@ -9,8 +9,8 @@
   },
   "compression": {
     "profile": "mixed-50-60",
-    "alpha": "exact lossless masks or embedded alpha",
-    "dimensions": "unchanged"
+    "alpha": "embedded alpha; lossless masks only for drifting clouds and stream frames",
+    "dimensions": "unchanged, except layers with bounds: the Fuji lake is cropped to its band and daytime skies are 8 px strips stretched across the canvas"
   },
   "texturePaths": "relative to resources/",
   "diffusePaths": "static Kodi texture attributes; select weather/season controls with live visibility"

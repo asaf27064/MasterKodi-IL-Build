@@ -9,14 +9,15 @@ The compatibility notes describe this resource and its current Arctic Fuse 3
 consumer. Another resource may use different scenery, but must explicitly define
 its own layer contract if it departs from this one.
 
-## Version 1.1 delivery contract
+## Version 1.2 delivery contract
 
 The current package combines Fuji, Countryside and Tokyo. The artistic guidance
 below primarily describes the original Fuji reference. The current runtime
 contract is version 2: see [README.md](README.md), the
 [scene index](resources/manifest.json) and [asset catalog](resources/catalog.json).
-Large PNG layer families now use WebP. Shared transparency is supplied separately
-through literal diffuse masks, including seasonal stream and scenery mattes.
+Large PNG layer families now use WebP. Static layers embed their alpha; literal
+diffuse masks remain only where one matte serves moving or framed content
+(drifting clouds, stream frames and Fuji ripple bands).
 The skin retains live season/weather selection through visible control branches.
 
 Preserved original source add-ons, prompts and older authoring tools live outside
@@ -89,8 +90,10 @@ edges on both light and dark backgrounds for coloured fringes and debris.
 
 Paint sufficient hidden material beneath overlaps for motion. A mountain-shaped
 hole concealed in a still cloud plate becomes visible when that plate drifts.
-Keep registered layers at the same canvas size and origin; do not independently
-crop them to their visible bounds.
+Author registered layers at the same canvas size and origin. Delivery may crop
+a layer to a documented band or reduce a pure vertical gradient to a strip; the
+manifest's `bounds` then records where the consumer stretches it. Never crop a
+layer independently per variant: every variant of a family shares its bounds.
 
 ## Palette and illumination
 
@@ -184,10 +187,13 @@ behaviour, state coverage and assumptions used by the consumer, including the
 lake reflection placement and registered lighting masks. Different geography may
 require consumer changes; do not promise compatibility based on filenames alone.
 
-The merged resource keeps original JPEG skies and small PNG effects, while large
-layers use the approved mixed WebP delivery profile. Shared white-RGB mattes
-retain exact alpha. Keep the entire distributable below 100,000,000 bytes,
-including documentation and offline build tools, excluding Git and caches.
+The merged resource keeps original JPEG night skies, 8 px JPEG daytime sky
+strips and small PNG effects, while large layers use the approved mixed WebP
+delivery profile with exact embedded alpha. The remaining white-RGB mattes
+retain exact alpha. Each static layer should cost one GPU texture: prefer
+embedded alpha over a separate full-screen mask. Keep the entire distributable
+below 100,000,000 bytes, including documentation and offline build tools,
+excluding Git and caches.
 Use the new offline rebuild command in README.md; earlier source tools and
 original inputs remain in the preserved source set outside the distributable.
 

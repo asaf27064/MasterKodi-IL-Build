@@ -1,6 +1,6 @@
 # Arctic Splash
 
-Kodi image resource `resource.images.arctic.splash`, version **1.1.0**.
+Kodi image resource `resource.images.arctic.splash`, version **1.2.0**.
 
 One package contains Fuji, Countryside and Tokyo. The existing skin keeps Fuji
 as its startup scene and exposes all three through the scene preview. Weather
@@ -14,19 +14,27 @@ cards remain in `resource.images.arctic.weather`. No Python runs in Kodi.
 - `resources/scenes/tokyo/`: unique street and hourly illumination artwork.
 - `resources/shared/conditions/`: common Countryside/Tokyo weather veils.
 - `resources/effects/`: common foliage, precipitation and small effect assets.
-- `resources/masks/`: shared white-RGB, lossless-alpha diffuse textures.
+- `resources/masks/`: white-RGB, lossless-alpha diffuse textures for drifting clouds, stream frames and Fuji ripple bands.
 - `resources/catalog.json`: asset hashes, dimensions, original source aliases and encodings.
 
 All scene-manifest image and diffuse paths are relative to `resources/`.
-Composite by applying a layer's optional diffuse alpha, then ordinary
-straight-alpha source-over at its declared opacity. An RGB file with a diffuse
-entry is opaque on its own: the diffuse is required. Layer dimensions and
-registered positions are unchanged.
+Composite by applying a layer's optional diffuse alpha, stretching the layer
+over its optional `bounds` (`[left, top, width, height]`, default the full
+1920 x 1080 canvas), then ordinary straight-alpha source-over at its declared
+opacity. An RGB file with a diffuse entry is opaque on its own: the diffuse is
+required.
+
+Static layers carry their own alpha so each costs one GPU texture. Only two
+families are bounded: the Fuji lake is cropped to its band at (0, 660, 1920,
+420), and the 06:00, 07:00 and 08:00 skies are 8 x 1080 strips stretched across
+the canvas. Night skies keep their stars at full size. Countryside pond strips
+are cropped to (870, 630, 1000, 230); they are skin animation assets outside
+the scene states.
 
 The skin must use `special://home/addons/resource.images.arctic.splash/resources/`
 for these files, with `compile="false"`. This preserves WebP delivery files.
-The skin dependency now requires version 1.1.0; earlier consumers do not
-understand the extracted masks or renamed large PNG layer files.
+Consumers require version 1.2.0; earlier ones expect the removed scenery masks
+and full-canvas lake, pond and sky files.
 
 ## Shared transparency and motion
 
@@ -36,18 +44,19 @@ Diffuse filenames are literal Kodi texture attributes: weather changes select
 separate visible controls instead of putting dynamic `$INFO`/`$VAR` labels in
 `diffuse`. Seasonal scene controls use the same pattern for seasonal masks.
 
-Fuji water uses one shoreline matte. Two additional lossless masks combine that
-matte with the original alternating ripple bands, so the existing opposing
-three-pixel motion still uses one diffuse per draw. The combination is stored at
-8-bit alpha precision. Cloud and lake lightning flashes use the matching masks.
+Fuji water embeds its shoreline alpha in the cropped lake band. The two ripple
+masks are 4 x 420 horizontal bands, stretched over the lake band, which the
+lake's own alpha multiplies, so the opposing three-pixel motion still uses one
+diffuse per draw. Cloud flashes use the matching cloud mask; lake flashes use
+the lake's embedded alpha.
 
-Countryside keeps its seasonal water, foreground and landscape mattes; pond
-strips share a matte per season/band. Its 48-frame stream loops retain 80 ms
-per frame, all hourly/seasonal selections, the 456 x 252 source frame size,
-and the 760 x 420 display rectangle at (480, 660). Each seasonal `multiimage`
-control applies its fixed matte through the `imagepath` diffuse attribute.
+Countryside water, foreground, landscape and pond strips embed their alpha. Its
+48-frame stream loops retain 80 ms per frame, all hourly/seasonal selections,
+the 456 x 252 source frame size, and the 760 x 420 display rectangle at (480,
+660). Each seasonal `multiimage` control applies its fixed matte through the
+`imagepath` diffuse attribute.
 
-Tokyo shares a street matte per season. Café illumination and residential
+Tokyo street scenery embeds its alpha. Café illumination and residential
 window schedules retain all existing hourly selections. Snow, rain, wind,
 lightning, foliage and live preview selectors keep their existing behavior.
 
@@ -55,10 +64,12 @@ lightning, foliage and live preview selectors keep their existing behavior.
 
 The approved mixed profile uses WebP settings 50 and 60 for large delivery
 textures, choosing a smaller original or exact lossless WebP when available.
-Skies remain original JPG and small effects/sprites remain original PNG. Large
-PNG layer families consistently use `.webp` so selectors have predictable paths.
-Neither dimensions nor state/frame coverage is reduced. Alpha stays exact in
-embedded channels or separate lossless masks; RGB compression is lossy.
+Night skies remain original JPG, daytime sky strips are JPEG quality 95, and
+small effects/sprites remain original PNG. Large PNG layer families
+consistently use `.webp` so selectors have predictable paths. State/frame
+coverage is not reduced; only the bounded layers above change dimensions. Alpha
+stays exact in embedded channels or separate lossless masks; RGB compression is
+lossy.
 
 The entire distributable, including documentation and offline build tools, must
 stay below **100,000,000 bytes**. Git history, caches, preserved originals and

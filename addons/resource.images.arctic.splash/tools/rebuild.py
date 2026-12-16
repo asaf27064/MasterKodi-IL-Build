@@ -35,12 +35,22 @@ def encode_texture(job):
         raise ValueError(f'Original input changed: {source}. Do not use delivery files as masters.')
     with Image.open(BytesIO(data)) as original:
         image = original.convert('RGBA')
+    # Optional delivery transforms: crop a sparse layer to its registered band,
+    # or reduce a pure vertical gradient to a strip the consumer stretches.
+    if job.get('crop'):
+        image = image.crop(tuple(job['crop']))
+    if job.get('strip'):
+        image = image.resize((job['strip'], image.height), Image.Resampling.BOX)
     mode = job['encoding']
     if mode == 'original':
+        if job.get('crop') or job.get('strip'):
+            raise ValueError(f'Original encoding cannot be transformed: {source}')
         encoded = data
     else:
         output = BytesIO()
-        if mode.startswith('lossless'):
+        if mode.startswith('jpeg'):
+            image.convert('RGB').save(output, 'JPEG', quality=int(mode[4:]), subsampling=0, optimize=True)
+        elif mode.startswith('lossless'):
             image.save(output, 'WEBP', lossless=True, exact=True,
                        method=4 if mode == 'lossless-fast' else 6,
                        quality=80 if mode == 'lossless-fast' else 100)
@@ -71,7 +81,7 @@ def encode_texture(job):
 
 
 def main():
-    from PIL import Image, ImageChops
+    from PIL import Image
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sources', type=Path, required=True,
                         help='Folder containing the preserved original three add-on directories')
@@ -102,10 +112,8 @@ def main():
     for recipe in plan['masks']:
         with Image.open(sources / recipe['source']) as original:
             alpha = original.convert('RGBA').getchannel('A')
-        if recipe.get('band_source'):
-            with Image.open(sources / recipe['band_source']) as band:
-                band_alpha = band.convert('RGBA').getchannel('A').resize(alpha.size, Image.Resampling.BILINEAR)
-            alpha = ImageChops.multiply(alpha, band_alpha)
+        if recipe.get('crop'):
+            alpha = alpha.crop(tuple(recipe['crop']))
         if digest(alpha.tobytes()) != recipe['alpha_sha256']:
             raise ValueError(f'Mask input changed: {recipe["source"]}')
         mask = Image.new('RGBA', alpha.size, 'white')
