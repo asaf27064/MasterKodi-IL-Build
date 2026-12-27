@@ -79,6 +79,10 @@ class Provider:
 				rows.append(r)
 		return rows
 
+	def _find(self, data, queries):
+		"""The rows of one search; a source that is asked by IMDb id (ImdbProvider) does not use the queries."""
+		return self._rows(queries)
+
 	def sources(self, data, hostDict):
 		found = []
 		if not data: return found
@@ -102,7 +106,7 @@ class Provider:
 				queries = ['%s %s' % (_clean_query(title), hdlr)]
 			undesirables = source_utils.get_undesirables()
 			check_foreign_audio = source_utils.check_foreign_audio()
-			rows = self._rows(queries)
+			rows = self._find(data, queries)
 		except:
 			source_utils.scraper_error(self.log)
 			return found
@@ -148,7 +152,7 @@ class Provider:
 			check_foreign_audio = source_utils.check_foreign_audio()
 			q = _clean_query(title)
 			queries = [q + ' Season', q + ' Complete'] if search_series else [q + ' S%s' % season_xx, q + ' Season %s' % season_x]
-			rows = self._rows(queries)
+			rows = self._find(data, queries)
 		except:
 			source_utils.scraper_error(self.log)
 			return found
@@ -178,3 +182,36 @@ class Provider:
 			except:
 				source_utils.scraper_error(self.log)
 		return found
+
+
+RE_SEEDS = re.compile(r'\U0001F464\s*(\d+)')
+RE_SIZE = re.compile(r'\U0001F4BE\s*([\d.,]+\s*[KMGT]i?B)', re.I)
+
+
+class ImdbProvider(Provider):
+	"""A Stremio-style source: one request by IMDb id gives every release of the film or episode, season packs included."""
+	base_link = ''
+	timeout = 10
+
+	def row(self, stream):
+		return None
+
+	def _find(self, data, queries):
+		from json import loads as jsloads
+		from gearsscrapers.modules import polite
+		imdb = data.get('imdb') or ''
+		if not imdb.startswith('tt'): return []
+		if 'tvshowtitle' in data: path = '/stream/series/%s:%d:%d.json' % (imdb, int(data['season']), int(data.get('episode') or 1))
+		else: path = '/stream/movie/%s.json' % imdb
+		answer = polite.request(self.base_link + path, timeout=self.timeout)
+		if not answer: return []
+		rows, seen = [], set()
+		for stream in jsloads(answer).get('streams') or []:
+			hash = (stream.get('infoHash') or '').lower()
+			if not re.match(r'^[0-9a-f]{40}$', hash) or hash in seen: continue
+			row = self.row(stream)
+			if not row or not row.get('name'): continue
+			seen.add(hash)
+			row['hash'] = hash
+			rows.append(row)
+		return rows

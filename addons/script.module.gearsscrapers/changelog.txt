@@ -1,3 +1,38 @@
+[COLOR cyan]v1.7.7[/COLOR]
+
+New Providers, Scraper Fixes & Performance Improvements
+ NEW PROVIDERS
+• TorrentClaw – Added and enabled by default.
+• Developify – Added popular new provider (disabled by default).
+• PublicDomainTorrents – Added for classic and older films (disabled by default).
+
+ SCRAPER FIXES & IMPROVEMENTS
+• Peerflix – Fixed following an address change. Now finds movies, episodes and season packs again.
+• RarbgDump – Improved to find TV episodes and season packs, not just movies.
+• AnimeTosho – Fixed with its new address. Season pack support restored.
+• EZTV – Now reads the entire show listing, allowing older episodes to be discovered.
+• Zooqle – Fixed movie results appearing again.
+
+ PERFORMANCE & SERVER IMPROVEMENTS
+Improved server handling across:
+• Meteor
+• MediaFusion
+• Zilean
+• Bitmagnet
+• Comet
+• AIOStreams
+• Peerflix
+Unresponsive or refusing servers are temporarily bypassed to prevent searches from being held up.
+Zilean and Comet now have backup server support.
+
+RESULTS & INFORMATION IMPROVEMENTS
+• AIOStreams – Results now identify their original source:
+• Meteor
+• MediaFusion
+• Zilean
+• Bitmagnet
+• Meteor – Search results now display seed counts.
+
 [COLOR cyan]v1.7.6[/COLOR]
 
 AIOSTREAMS – MAJOR SCRAPER UPDATE

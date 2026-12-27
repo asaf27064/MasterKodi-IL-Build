@@ -10,6 +10,7 @@
 	<setting id="provider.hazmatcloud" type="bool" label="HazMat Cloud" default="true" />
 	<setting id="provider.cachemoney" type="bool" label="Cache Money" default="true" />
 	<setting id="provider.comet" type="bool" label="Comet" default="true" />
+	<setting id="provider.torrentclaw" type="bool" label="TorrentClaw" default="true" />
 	 <setting id="provider.torz" type="bool" label="Torz" default="false" />
 	 <setting id="provider.torrentio" type="bool" label="Torrentio" default="true" />
 	 <setting id="provider.bitmagnet" type="bool" label="Bitmagnet" default="true" />
@@ -65,6 +66,8 @@
     <setting id="provider.rarbgdump" type="bool" label="RarbgDump" default="false" />
     <setting id="provider.bitcq" type="bool" label="Bitcq" default="false" />
     <setting id="provider.zeromag" type="bool" label="0Magnet" default="false" />
+	<setting id="provider.developify" type="bool" label="Developify (popular and new)" default="false" />
+	<setting id="provider.publicdomaintorrents" type="bool" label="PublicDomainTorrents (old films)" default="false" />
 	<setting id="provider.telegrambot" type="bool" label="Telegram (TorrentSearchRoBot) - requires linking your Telegram account below" default="false" />
 </category>
 

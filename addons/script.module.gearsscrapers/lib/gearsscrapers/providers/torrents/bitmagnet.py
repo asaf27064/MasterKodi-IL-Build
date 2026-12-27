@@ -6,6 +6,7 @@
 import xml.etree.ElementTree as ET
 import queue
 from gearsscrapers.modules import client
+from gearsscrapers.modules import polite
 from gearsscrapers.modules import source_utils
 
 
@@ -44,8 +45,8 @@ class source:
 				url = '%s%s' % (self.base_link, self.movieSearch_link % imdb)
 			# log_utils.log('url = %s' % url)
 			try:
-				results = client.request(url, timeout=self.timeout)
-				files = ET.fromstring(results)
+				results = polite.request(url, timeout=self.timeout)
+				files = ET.fromstring(results or '<metadata />')
 			except:
 				files = ET.fromstring('<?xml version="1.0" ?><metadata />')
 				raise

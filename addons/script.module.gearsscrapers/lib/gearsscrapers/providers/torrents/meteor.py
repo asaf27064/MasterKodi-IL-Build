@@ -6,6 +6,7 @@
 from json import loads as jsloads
 import re, queue
 from gearsscrapers.modules import client
+from gearsscrapers.modules import polite
 from gearsscrapers.modules import source_utils
 
 
@@ -44,8 +45,8 @@ class source:
 				url = '%s%s' % (self.base_link, self.movieSearch_link % imdb)
 			# log_utils.log('url = %s' % url)
 			try:
-				results = client.request(url, timeout=self.timeout)
-				files = jsloads(results)['streams']
+				results = polite.request(url, timeout=self.timeout)
+				files = (jsloads(results).get('streams') or []) if results else []
 			except:
 				files = []
 				raise
@@ -75,7 +76,7 @@ class source:
 				url = 'magnet:?xt=urn:btih:%s&dn=%s' % (hash, name)
 
 				try:
-					seeders = int(re.search(r'👤\s*(\d+)', file['description']).group(1))
+					seeders = int(re.search(r'[👤👥]\s*(\d+)', file['description']).group(1))
 					if self.min_seeders > seeders: continue
 				except: seeders = 0
 
@@ -143,7 +144,7 @@ class source:
 
 				url = 'magnet:?xt=urn:btih:%s&dn=%s' % (hash, name)
 				try:
-					seeders = int(re.search(r'👤\s*(\d+)', file['description']).group(1))
+					seeders = int(re.search(r'[👤👥]\s*(\d+)', file['description']).group(1))
 					if self.min_seeders > seeders: continue
 				except: seeders = 0
 

@@ -6,6 +6,7 @@
 from json import loads as jsloads
 import re, queue
 from gearsscrapers.modules import client
+from gearsscrapers.modules import polite
 from gearsscrapers.modules import source_utils
 from gearsscrapers.modules.control import setting as getSetting
 
@@ -45,8 +46,8 @@ class source:
 				url = '%s%s' % (self.base_link, self.movieSearch_link % imdb)
 			# log_utils.log('url = %s' % url)
 			try:
-				results = client.request(url, timeout=self.timeout)
-				files = jsloads(results)['streams']
+				results = polite.first((self.base_link, 'https://comet.stremio.ru', 'https://cometfortheweebs.midnightignite.me'), url[len(self.base_link):], timeout=self.timeout)
+				files = (jsloads(results).get('streams') or []) if results else []
 			except:
 				files = []
 				raise

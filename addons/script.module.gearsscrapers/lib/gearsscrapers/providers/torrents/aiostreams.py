@@ -6,6 +6,7 @@
 from json import loads as jsloads
 import queue
 from gearsscrapers.modules import client
+from gearsscrapers.modules import polite
 from gearsscrapers.modules import source_utils
 
 
@@ -57,7 +58,7 @@ class source:
 				good = source._good[0]
 				for base in ([good] if good else []) + [b for b in self.base_links if b != good]:
 					try:
-						results = client.request(base + link_tmpl, headers=self._headers(), timeout=self.timeout)
+						results = polite.request(base + link_tmpl, headers=self._headers(), timeout=self.timeout)
 						files = jsloads(results)['data']['results'] or []
 					except:
 						if base == good: source._good[0] = None
@@ -104,6 +105,7 @@ class source:
 					dsize, isize = source_utils._size(size)
 					info.insert(0, isize)
 				except: dsize = 0
+				if file.get('addon') in ('Meteor', 'MediaFusion', 'Zilean', 'Bitmagnet'): info.append(file['addon'])          # where AIOStreams found it
 				info = ' | '.join(info)
 
 				sources_append({
@@ -172,6 +174,7 @@ class source:
 					dsize, isize = source_utils._size(size)
 					info.insert(0, isize)
 				except: dsize = 0
+				if file.get('addon') in ('Meteor', 'MediaFusion', 'Zilean', 'Bitmagnet'): info.append(file['addon'])          # where AIOStreams found it
 				info = ' | '.join(info)
 
 				item = {

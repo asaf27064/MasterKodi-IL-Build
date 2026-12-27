@@ -36,7 +36,11 @@ def sources(specified_folders=None, ret_all=False):
 
 def enabledCheck(module_name):
 	try:
-		if getSetting('provider.' + module_name) == 'true': return True
+		value = getSetting('provider.' + module_name)
+		if value == '':          # a provider added after these settings were saved: Kodi gives its default
+			from gearsscrapers.modules.control import addon
+			value = addon('script.module.gearsscrapers').getSetting('provider.' + module_name)
+		if value == 'true': return True
 		else: return False
 	except:
 		from gearsscrapers.modules import log_utils

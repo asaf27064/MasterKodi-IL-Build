@@ -106,7 +106,11 @@ class source:
 			return
 		for dl_url, info_hash, label in _RE_ZOOQLE_DL.findall(html):
 			try:
-				name = source_utils.clean_name(label.strip())
+				label = label.strip()
+				if self.year not in label:          # "Dune: Part Two 1080p web x264": the year is on the movie's page address, not on the file
+					if not page_url.endswith('-' + self.year): continue
+					label = re.sub(r'\s+(?=(?:2160p|1080p|720p|480p|3D)\b)', ' %s ' % self.year, label, count=1, flags=re.I)
+				name = source_utils.clean_name(label)
 				if not source_utils.check_title(self.title, self.aliases, name, self.year, self.year): continue
 				name_info = source_utils.info_from_name(name, self.title, self.year, self.year)
 				if source_utils.remove_lang(name_info, self.check_foreign_audio): continue

@@ -25,6 +25,8 @@ class source:
 	def sources(self, data, hostDict):
 		sources = []
 		if not data or 'tvshowtitle' not in data: return sources    # episodes only
+		listed = self._api_sources(data)
+		if listed: return listed
 		sources_append = sources.append
 		try:
 			title = data['tvshowtitle'].replace('&', 'and').replace('Special Victims Unit', 'SVU').replace('/', ' ').replace('$', 's')
@@ -39,15 +41,15 @@ class source:
 			# log_utils.log('url = %s' % url)
 			results = client.request(url, timeout=5)
 			if not results:
-				return self._api_sources(data)
+				return sources
 			rows = client.parseDOM(results, 'tr')
 			if not rows:
-				return self._api_sources(data)
+				return sources
 			undesirables = source_utils.get_undesirables()
 			check_foreign_audio = source_utils.check_foreign_audio()
 		except:
 			source_utils.scraper_error('EZTV')
-			return self._api_sources(data)
+			return sources
 
 		for row in rows:
 			try:
@@ -106,9 +108,9 @@ class source:
 			url = self.search_link % quote_plus(query + ' S%s' % season_xx).replace('+', '-')
 			url = '%s%s' % (self.base_link, url)
 			results = client.request(url, timeout=5)
-			if not results: return
+			if not results: return sources
 			rows = client.parseDOM(results, 'tr')
-			if not rows: return
+			if not rows: return sources
 			undesirables = source_utils.get_undesirables()
 			check_foreign_audio = source_utils.check_foreign_audio()
 		except:
@@ -185,6 +187,16 @@ class source:
 			if not results: return sources
 			payload = jsloads(results)
 			torrents = payload.get('torrents') or []
+			# the newest 100 come first: an older episode of a long show is on a later page
+			pages, more = min((int(payload.get('torrents_count') or 0) + 99) // 100, 8), []
+			def page(n):
+				answer = client.request('%sapi/get-torrents?limit=100&page=%d&imdb_id=%s' % (self.base_link, n, imdb_id), timeout=8)
+				if answer: more.extend(jsloads(answer).get('torrents') or [])
+			from gearsscrapers.modules import workers
+			threads = [workers.Thread(page, n) for n in range(2, pages + 1)]
+			[i.start() for i in threads]
+			[i.join() for i in threads]
+			torrents = [t for t in torrents + more if str(t.get('season')) == str(season) and str(t.get('episode')) == str(episode)]
 			if not torrents: return sources
 			undesirables = source_utils.get_undesirables()
 			check_foreign_audio = source_utils.check_foreign_audio()
