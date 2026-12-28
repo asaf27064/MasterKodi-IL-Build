@@ -21,7 +21,7 @@ btdig (priority=3) Captcha as of 5-26-21 and now removed
 btscene (priority=3) timeout least twice a week, dead site as of 4-27-22 and now removed
 ext.to (priority=3) v2 challenge as of 2-15-21, proxy in use as of 3-2-22
 extratorrent (priority=4) uses cfscrape, removed 11-12-21 proxy returns cloudflare v2 challenge
-eztv (priority=4) shows only, site does not do pack files
+eztv (priority=4) removed 12-28-26, site compromised and serving malware in place of episodes
 glodls (priority=3)
 idope (priority=5)
 knaben (priority=3) newly added torrent aggregator 06/27/23
@@ -78,7 +78,7 @@ bitsearch - Updated to use thread_pool singleton, finished, tested
 comet - finished, tested
 ext - Fails, removed
 
-eztv - finished
+eztv - removed 12-28-26, site compromised
 isohunt2 - Updated, finished
 Kickass2 - Updated, finished
 Knaben - Updated, finished

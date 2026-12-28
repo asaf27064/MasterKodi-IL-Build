@@ -183,11 +183,6 @@
 					<default>true</default>
 					<control type="toggle"/>
 				</setting>
-				<setting id="provider.eztv" type="boolean" label="32107" help="">
-					<level>0</level>
-					<default>true</default>
-					<control type="toggle"/>
-				</setting>
 				<setting id="provider.kickass2" type="boolean" label="32111" help="">
 					<level>0</level>
 					<default>false</default>
